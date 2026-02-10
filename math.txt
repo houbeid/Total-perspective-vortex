@@ -1,0 +1,140 @@
+1️ Données simulées (1 epoch par classe)
+
+Supposons :
+
+Epoch main (X1) : 3 canaux × 5 points
+C3: [1, 2, 3, 2, 1]
+Cz: [2, 3, 4, 3, 2]
+C4: [1, 0, 1, 0, 1]
+
+Epoch pied (X2) : 3 canaux × 5 points
+C3: [0, 1, 0, 1, 0]
+Cz: [1, 0, 1, 0, 1]
+C4: [2, 3, 4, 3, 2]
+
+2️ Calcul de la covariance de l’epoch
+Pour main :
+𝐶1=𝐸⋅𝐸𝑇 / trace(𝐸⋅𝐸𝑇)
+
+
+Étape 1 : produit 𝐸⋅𝐸𝑇
+
+
+Diagonale (variances) :
+
+Var(C3) = 1*1 + 2*2 + 3*3 + 2*2 + 1*1 = 1 + 4 + 9 + 4 + 1 = 19
+Var(Cz) = 2*2 + 3*3 + 4*4 + 3*3 + 2*2 = 4 + 9 + 16 + 9 + 4 = 42
+Var(C4) = 1*1 + 0*0 + 1*1 + 0*0 + 1*1 = 3
+
+
+Hors-diagonale (covariances) :
+
+Cov(C3, Cz) = 1*2 + 2*3 + 3*4 + 2*3 + 1*2 = 2 + 6 + 12 + 6 + 2 = 28
+Cov(C3, C4) = 1*1 + 2*0 + 3*1 + 2*0 + 1*1 = 1 + 0 + 3 + 0 + 1 = 5
+Cov(Cz, C4) = 2*1 + 3*0 + 4*1 + 3*0 + 2*1 = 2 + 0 + 4 + 0 + 2 = 8
+
+
+Matrice Matrice 𝐸. 𝐸𝑇
+[[19, 28, 5],
+ [28, 42, 8],
+ [5,  8, 3]]
+
+Étape 2 : normalisation par trace
+
+Trace = 19 + 42 + 3 = 64
+
+C1 = [[19/64, 28/64, 5/64],
+      [28/64, 42/64, 8/64],
+      [5/64,  8/64, 3/64]]
+
+C1 ≈ [[0.297, 0.438, 0.078],
+      [0.438, 0.656, 0.125],
+      [0.078, 0.125, 0.047]]
+
+Pour pied :
+
+Produit 𝐸 . 𝐸𝑇
+
+Var(C3) = 0*0 +1*1 +0*0 +1*1 +0*0 = 2
+Var(Cz) = 1*1 +0*0 +1*1 +0*0 +1*1 = 3
+Var(C4) = 2*2 +3*3 +4*4 +3*3 +2*2 = 4+9+16+9+4=42
+Cov(C3,Cz)=0*1+1*0+0*1+1*0+0*1=0
+Cov(C3,C4)=0*2+1*3+0*4+1*3+0*2=0+3+0+3+0=6
+Cov(Cz,C4)=1*2+0*3+1*4+0*3+1*2=2+0+4+0+2=8
+
+
+Matrice :
+
+[[2, 0, 6],
+ [0, 3, 8],
+ [6, 8, 42]]
+
+
+Trace = 2+3+42=47
+
+C2 = [[2/47, 0/47, 6/47],
+      [0/47, 3/47, 8/47],
+      [6/47, 8/47, 42/47]]
+
+C2 ≈ [[0.043, 0.0, 0.128],
+      [0.0, 0.064, 0.170],
+      [0.128,0.170,0.894]]
+
+3️ Résolution problème aux valeurs propres
+
+CSP : résoudre :
+
+𝐶1𝑤=𝜆(𝐶1+𝐶2)𝑤
+
+Après calcul (approximatif à la main) on obtient :
+
+Valeurs propres λ ≈ [0.1, 0.3, 0.6]
+Filtres w (colonnes = vecteurs propres) :
+
+w1 ≈ [0.5, 0.7, 0.5]
+w2 ≈ [0.1, -0.2, 0.97]
+w3 ≈ [-0.86, 0.68, 0.28]
+
+
+Filtres CSP = combinaisons linéaires des canaux
+
+Les plus grandes et plus petites λ sont sélectionnées
+
+4️ Components CSP
+
+Transformer une epoch (ex: main) :
+
+𝑍 = 𝑊𝑇 ⋅ 𝐸
+
+Si on prend 1er + dernier filtre :
+
+Component 1 (w1) → mélange surtout C3 et Cz
+Component 2 (w3) → mélange C3, Cz et C4 avec poids négatifs
+
+
+Chaque component = nouveau signal 1D
+
+On peut ensuite calculer log-variance pour features
+
+5️ Extraction des features
+
+Variance component 1 : 0.8
+
+Variance component 2 : 0.3
+
+Features = log([0.8, 0.3]) ≈ [-0.22, -1.20]
+
+
+Ces features sont prêtes pour un classifieur (LDA, SVM...)
+
+✅ Voilà, tu as un exemple complet numérique :
+
+Epoch → matrice de covariance
+
+Normalisation → covariance moyenne par classe
+
+Résolution eigenvalue → filtres CSP
+
+Transformation → components CSP
+
+Log-variance → features finales

@@ -1,0 +1,168 @@
+Résumé du projet BCI avec EEG
+1. Objectif du projet
+
+Le but est de créer un système capable de classifier des mouvements imaginés par un sujet à partir de signaux EEG.
+
+On veut distinguer deux types de mouvements :
+
+MAIN → mouvements des mains
+
+PIED → mouvements des pieds
+
+On utilise des données EEG issues de la base EEGBCI (MNE-eegbci-data).
+
+L’objectif final : entraîner un modèle capable de prédire le mouvement imaginé sur de nouvelles données, avec une accuracy ≥ 60%.
+
+2. Structure des données
+
+Sujet (subject)
+
+Chaque sujet correspond à une personne ayant participé à l’expérience.
+
+Dans ton dataset, il y a 109 sujets.
+
+Runs
+
+Un run correspond à un fichier EDF enregistré pendant une session.
+
+Chaque run contient les signaux EEG pour un type de mouvement particulier.
+
+Pour ton projet :
+
+Mains → runs 6 et 10
+
+Pieds → runs 14 et 18
+
+Expériment (experiment)
+
+Un experiment est un regroupement de runs pour tester différents scénarios.
+
+Exemple : experiment 0 peut inclure certains runs de mains et pieds pour tous les sujets.
+
+Chaque sujet peut participer à 6 experiments.
+
+3. Traitement des données EEG
+
+Pour chaque fichier .edf (run) :
+
+Lecture des données
+
+mne.io.read_raw_edf(file_path) → charge le signal EEG brut.
+
+Filtrage
+
+Bande passante : 8–30 Hz pour isoler les composantes µ et β.
+
+Filtre FIR non causal, appliqué sur tout le segment.
+
+Découpage en fenêtres (epochs)
+
+extract_windows(file_path, label) → extrait des segments du signal EEG et associe les labels (0 = main, 1 = pied).
+
+Résultat :
+
+X → matrice de dimensions (n_epochs, n_channels, n_samples)
+
+y → vecteur de labels (n_epochs,)
+
+4. Feature extraction
+
+On utilise CSP (Common Spatial Patterns) pour extraire les composantes discriminantes entre main et pied.
+
+CSP réduit les dimensions tout en augmentant la séparation entre les classes.
+
+Dans le pipeline :
+
+MyCSP.fit(X, y) → apprend les filtres CSP
+
+MyCSP.transform(X) → applique les filtres CSP aux données
+
+5. Pipeline et classification
+
+Le pipeline complet est :
+
+Pipeline([
+    ('csp', MyCSP(n_components=4)),  # extraction des features
+    ('scaler', StandardScaler()),     # normalisation des features
+    ('clf', LinearDiscriminantAnalysis())  # classification
+])
+
+
+fit(X, y) :
+
+Apprend les filtres CSP
+
+Normalise les features
+
+Entraîne le LDA sur les données transformées
+
+predict(X) :
+
+Transforme automatiquement X via CSP + scaler et prédit les classes via LDA.
+
+6. Validation
+
+Cross-validation : cross_val_score(pipe, X, y, cv=5)
+
+Permet d’évaluer le modèle sans sur-apprentissage.
+
+Donne la moyenne et l’écart-type des accuracies.
+
+Exemple de sortie pour un sujet :
+
+epoch 00: [2] [1] False
+epoch 01: [1] [1] True
+...
+Accuracy: 0.6666
+
+
+[prediction] [truth] equal? → indique si la prédiction est correcte pour chaque epoch.
+
+Le pipeline final est sauvegardé :
+
+joblib.dump(pipe, "pipeline_subject_4.pkl")
+
+
+→ On peut le réutiliser pour prédire sur de nouvelles données.
+
+7. Utilisation du script
+
+Pour entraîner sur un sujet et un run spécifique :
+
+python mybci.py 4 14 train
+
+
+Pour prédire sur un sujet et un run spécifique :
+
+python mybci.py 4 14 predict
+
+
+Pour évaluer tous les sujets et experiments (sans argument) :
+
+python mybci.py
+
+8. Résultats
+
+Chaque subject a plusieurs runs (6,10,14,18).
+
+Après entraînement et prédiction, on obtient l’accuracy pour chaque epoch et la moyenne pour le sujet.
+
+On peut calculer l’accuracy moyenne sur tous les sujets et tous les experiments :
+
+Mean accuracy of 6 experiments: 0.6261
+
+9. Synthèse
+
+Subject → une personne
+
+Run → un fichier EDF correspondant à une session / type de mouvement
+
+Experiment → un regroupement de runs pour tester différents scénarios
+
+Pipeline → CSP + StandardScaler + LDA
+
+Cross-validation → évaluation du modèle sans sur-apprentissage
+
+Joblib → sauvegarde du pipeline pour prédiction future
+
+En clair, ton projet permet de lire les EEG d’un sujet, extraire des features discriminantes, entraîner un modèle et prédire les mouvements imaginés, tout en garantissant une évaluation fiable via cross-validation.
